@@ -420,6 +420,7 @@
                                     <MenuItem fx:id="openHashButton" mnemonicParsing="false" text="Hash" />
                                     <MenuItem fx:id="openFileButton" mnemonicParsing="false" text=".dat/.gz" />
                                     <MenuItem fx:id="openAsPackBtn" mnemonicParsing="false" text=".pack" />
+                                    <MenuItem fx:id="openTwoPacksBtn" mnemonicParsing="false" text="Two .pack files…" />
                                  </items>
                               </Menu>
                         <SeparatorMenuItem mnemonicParsing="false" />

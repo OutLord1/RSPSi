@@ -18,3 +18,13 @@ An example starting point is Edgeville, region 12342, at world tile (3072, 3456)
 Save terrain and objects as separate editor exports. Import those into the Evora
 cache with its cache tools if you need to deploy a map edit. Use the Evora cache
 session to reopen the wide-format terrain exports.
+
+## Edit two map packs together
+
+Use **File → Open from → Two .pack files…**. Choose the left pack first and the
+right pack second. The editor places the second pack to the east of the first,
+keeping the arrangement of regions inside each pack.
+
+Use **File → Save to → .pack** to choose a separate output for each pack. Each
+output uses its original pack-relative region coordinates. The editor's automatic
+backup saves the combined scene as a single pack.

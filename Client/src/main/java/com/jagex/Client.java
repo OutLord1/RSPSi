@@ -15,6 +15,8 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -127,7 +129,7 @@ public final class Client implements Runnable {
 
 	public static ObjectKey hoveredUID = null;
 	
-	public static List<Runnable> runLater = new ArrayList<>();
+	public static final Queue<Runnable> runLater = new ConcurrentLinkedQueue<>();
 	
 
 	public static Client initialize(int width, int height) {
@@ -1385,15 +1387,12 @@ public final class Client implements Runnable {
 
 		pulseGame();
 
-		if (!runLater.isEmpty()) {
-			new ArrayList<>(runLater).forEach(c -> {
-				try {
-					c.run();
-				} catch(Exception ex) {
-					ex.printStackTrace();
-				}
-			});
-			runLater.clear();
+		for (Runnable task; (task = runLater.poll()) != null;) {
+			try {
+				task.run();
+			} catch (Exception ex) {
+				ex.printStackTrace();
+			}
 
 		}
 		

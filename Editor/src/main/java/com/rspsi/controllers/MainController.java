@@ -54,6 +54,9 @@ public class MainController {
 	private MenuItem openAsPackBtn;
 
 	@FXML
+	private MenuItem openTwoPacksBtn;
+
+	@FXML
 	private MenuItem saveToCacheBtn;
 
 	@FXML

@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -150,6 +151,8 @@ public class MainWindow extends Application {
 	private MultiRegionMapWindow fullMapView;
 	private SelectFilesWindow selectFiles;
 	private SelectPackWindow selectPack;
+	private MapPackPair mapPackPair;
+	private SceneGraph mapPackPairScene;
 	private SelectXTEAWindow selectXTEA;
 	private RemappingTool remappingTool;
 
@@ -591,9 +594,13 @@ public class MainWindow extends Application {
 				int positionX = clientInstance.xCameraPos;
 				int positionY = clientInstance.yCameraPos;
 				
-				byte[] packData = MultiMapEncoder.encode(Lists.newArrayList(clientInstance.chunks));
-				Client.runLater.add(() ->{
+				Client.runLater.add(() -> {
+					boolean restorePackPair = mapPackPairScene == clientInstance.sceneGraph;
+					byte[] packData = MultiMapEncoder.encode(clientInstance.chunks);
 					clientInstance.loadChunks(MultiMapEncoder.decode(packData));
+					if (restorePackPair) {
+						mapPackPairScene = clientInstance.sceneGraph;
+					}
 					fullMapView.resizeMap();
 					clientInstance.xCameraPos = positionX;
 					clientInstance.yCameraPos = positionY;
@@ -740,6 +747,7 @@ public class MainWindow extends Application {
 
 							final byte[] fLandscape = landscapeData;
 							Client.runLater.add(() -> {
+								clearMapPackPair();
 								clientInstance.loadChunks(MultiMapEncoder.decode(fLandscape));
 								fullMapView.resizeMap();
 							});//TODO
@@ -781,30 +789,72 @@ public class MainWindow extends Application {
 		//Platform.runLater(() -> controller.getStatusLabel().setText(update.getText()));
 	}
 
+	private void clearMapPackPair() {
+		mapPackPair = null;
+		mapPackPairScene = null;
+	}
+
+	private void savePackPair(MapPackPair pair, byte[][] data) {
+		File left = RetentionFileChooser.showSaveDialog("Save left pack", stage, pair.leftFile.getName(), FilterMode.PACK);
+		if (left == null) {
+			return;
+		}
+		File right = RetentionFileChooser.showSaveDialog("Save right pack", stage, pair.rightFile.getName(), FilterMode.PACK);
+		if (right == null) {
+			return;
+		}
+		try {
+			if (left.getCanonicalFile().equals(right.getCanonicalFile())
+					|| (left.exists() && right.exists() && Files.isSameFile(left.toPath(), right.toPath()))) {
+				FXDialogs.showError(stage, "Choose two destinations", "The left and right packs need different filenames or folders.");
+				return;
+			}
+		} catch (IOException ex) {
+			FXDialogs.showError(stage, "Error while saving map", "Could not check the selected destinations.");
+			return;
+		}
+		if (writeMapPack(left, data[0])) {
+			writeMapPack(right, data[1]);
+		}
+	}
+
+	private boolean writeMapPack(File destination, byte[] data) {
+		try {
+			Files.write(destination.toPath(), data);
+			return true;
+		} catch (IOException ex) {
+			log.error("Could not write map pack {}", destination, ex);
+			FXDialogs.showError(stage, "Error while saving map", "Could not write " + destination.getName() + ".");
+			return false;
+		}
+	}
+
 	public void setupSaveOptions() {
 
-		controller.getSaveAsPackFile().setOnAction(act -> {
-
-			File landscapeFile = RetentionFileChooser.showSaveDialog("Enter a name for packed maps file...", stage, "",
-					FilterMode.PACK);
-			if (landscapeFile == null)
+		controller.getSaveAsPackFile().setOnAction(act -> Client.runLater.add(() -> {
+			if (clientInstance.loadState != Client.LoadState.ACTIVE) {
+				Platform.runLater(() -> FXDialogs.showError(stage, "Map not ready", "Load a map before saving it."));
 				return;
-
-			byte[] tileMap = MultiMapEncoder.encode(Lists.newArrayList(clientInstance.chunks));
-
-
-
-			try {
-
-				Files.write(landscapeFile.toPath(), tileMap);
-			} catch (IOException e) {
-				// TODO Auto-generated catch block
-				e.printStackTrace();
-				FXDialogs.showError(stage,"Error while saving map!", "There was an error while writing packed maps file.");
 			}
-
-
-		});
+			try {
+				if (mapPackPair != null && mapPackPairScene == clientInstance.sceneGraph) {
+					MapPackPair pair = mapPackPair;
+					byte[][] data = pair.encode(clientInstance.chunks);
+					Platform.runLater(() -> savePackPair(pair, data));
+				} else {
+					byte[] data = MultiMapEncoder.encode(clientInstance.chunks);
+					Platform.runLater(() -> {
+						File destination = RetentionFileChooser.showSaveDialog("Save packed maps", stage, "", FilterMode.PACK);
+						if (destination != null) {
+							writeMapPack(destination, data);
+						}
+					});
+				}
+			} catch (RuntimeException ex) {
+				log.error("Could not encode map pack", ex);
+				Platform.runLater(() -> FXDialogs.showError(stage, "Error while saving map", "Could not encode the map pack."));
+			}
+		}));
 		controller.getSaveMenuItem().setOnAction(act -> {
 			int startX = clientInstance.xCameraPos;
 			int startY = clientInstance.yCameraPos;
@@ -898,6 +948,7 @@ public class MainWindow extends Application {
 				try {
 
 					Client.runLater.add(() -> {
+						clearMapPackPair();
 						clientInstance.loadNew(chunkWidth, chunkHeight, genNew.getHeights());
 						fullMapView.resizeMap();
 					});
@@ -907,6 +958,29 @@ public class MainWindow extends Application {
 				}
 			}
 		
+		});
+
+		controller.getOpenTwoPacksBtn().setOnAction(act -> {
+			File left = RetentionFileChooser.showOpenDialog("Choose the left map pack", stage, FilterMode.PACK);
+			if (left == null) {
+				return;
+			}
+			File right = RetentionFileChooser.showOpenDialog("Choose the right map pack", stage, FilterMode.PACK);
+			if (right == null) {
+				return;
+			}
+			try {
+				MapPackPair pair = new MapPackPair(left, right);
+				Client.runLater.add(() -> {
+					clientInstance.loadChunks(pair.takeChunks());
+					mapPackPair = pair;
+					mapPackPairScene = clientInstance.sceneGraph;
+					fullMapView.resizeMap();
+				});
+			} catch (IOException | RuntimeException ex) {
+				log.error("Could not open both map packs", ex);
+				FXDialogs.showError(stage, "Error while opening map packs", "Check that both files are valid .pack maps.");
+			}
 		});
 
 		controller.getOpenAsPackBtn().setOnAction(act -> {
@@ -920,14 +994,15 @@ public class MainWindow extends Application {
 
 
 			try {
-				final byte[] packData = Files.readAllBytes(packFile.toPath());
+				List<Chunk> packedChunks = MultiMapEncoder.decode(Files.readAllBytes(packFile.toPath()));
 
 
 				Client.runLater.add(() ->{
-					clientInstance.loadChunks(MultiMapEncoder.decode(packData));
+					clearMapPackPair();
+					clientInstance.loadChunks(packedChunks);
 					fullMapView.resizeMap();
 				});
-			} catch (IOException e) {
+			} catch (IOException | RuntimeException e) {
 				// TODO Auto-generated catch block
 				e.printStackTrace();
 				FXDialogs.showError(stage,"Error while loading map!",
@@ -946,6 +1021,7 @@ public class MainWindow extends Application {
 				return;
 			
 			Client.runLater.add(() -> {
+				clearMapPackPair();
 				clientInstance.loadChunks(selectFiles.prepareChunks());
 				fullMapView.resizeMap();
 			});
@@ -961,6 +1037,7 @@ public class MainWindow extends Application {
 			int width = pickHash.getWidth();
 			int length = pickHash.getLength();
 			Client.runLater.add(() -> { 
+				clearMapPackPair();
 				clientInstance.loadCoordinates((hash >> 8) * 64, (hash & 0xff) * 64, width, length);
 				fullMapView.resizeMap();
 			});
@@ -989,6 +1066,7 @@ public class MainWindow extends Application {
 			int width = pickCoords.getWidth();
 			int length = pickCoords.getLength();
 			Client.runLater.add(() -> { 
+				clearMapPackPair();
 				clientInstance.loadCoordinates((hash >> 8) * 64, (hash & 0xff) * 64, width, length);
 				fullMapView.resizeMap();
 			});
