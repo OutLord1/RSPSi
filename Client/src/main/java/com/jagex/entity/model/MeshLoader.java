@@ -64,29 +64,17 @@ public class MeshLoader {
 	}
 	
 	public Mesh load(byte[] data, int id) {
-		MeshRevision revision = MeshUtils.getRevision(data);
-		//System.out.println("Attempting to load model " + id + " revision " + revision.name());
-		Mesh mesh = null;
-		try {
-			switch (revision) {
-				case REVISION_622:
-				case REVISION_525:
-					mesh = new Mesh525(data);
-					break;
-					//mesh = new Mesh622(data);
-				//	break;
-
-				default:
-				case REVISION_317:
-					mesh = new Mesh317(data);
-					break;
-
-			}
-		} catch(Exception ex){
-			ex.printStackTrace();
-		}
-		mesh.id = id;
-		mesh.revision = revision;
+		Mesh mesh;
+        try {
+            mesh = load(data);
+        } catch (RuntimeException ex) {
+            log.warn("Could not decode model {}", id, ex);
+            loadedMeshes.put(id, Mesh.EMPTY_MODEL);
+            awaitingLoad.remove(Integer.valueOf(id));
+            return Mesh.EMPTY_MODEL;
+        }
+        mesh.id = id;
+		mesh.revision = MeshUtils.getRevision(data);
 
 		loadedMeshes.put(id, mesh);
 

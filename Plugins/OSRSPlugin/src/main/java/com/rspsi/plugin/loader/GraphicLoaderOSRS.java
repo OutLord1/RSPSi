@@ -21,7 +21,7 @@ public class GraphicLoaderOSRS extends GraphicLoader {
 
 	@Override
 	public Graphic forId(int id) {
-		if(id < 0 || id > count)
+		if(id < 0 || id >= count)
 			return null;
 		return graphics[id];
 	}
@@ -29,7 +29,8 @@ public class GraphicLoaderOSRS extends GraphicLoader {
 	@Override
 	public void init(Archive archive) {
 		
-		graphics = new Graphic[archive.getHighestId() + 1];
+		count = archive.getHighestId() + 1;
+        graphics = new Graphic[count];
 		
 
 		for (File file : archive.getFiles()) {
@@ -76,7 +77,9 @@ public class GraphicLoaderOSRS extends GraphicLoader {
 					graphic.setAnimation(AnimationDefinitionLoader.getAnimation(animationId));
 				}
 				graphic.setAnimationId(animationId);
-			} else if (opcode == 4) {
+			} else if (opcode == 3) {
+                graphic.setModel(buffer.readInt());
+            } else if (opcode == 4) {
 				graphic.setBreadthScale(buffer.readUShort());
 			} else if (opcode == 5) {
 				graphic.setDepthScale(buffer.readUShort());
@@ -86,7 +89,9 @@ public class GraphicLoaderOSRS extends GraphicLoader {
 				graphic.setAmbience(buffer.readUByte());
 			} else if (opcode == 8) {
 				graphic.setModelShadow(buffer.readUByte());
-			} else if (opcode == 40) {
+			} else if (opcode == 10) {
+                // Sequence playback flag has no editor representation.
+            } else if (opcode == 40) {
 				int len = buffer.readUByte();
 				int[] originalColours = new int[len];
 				int[] replacementColours = new int[len];

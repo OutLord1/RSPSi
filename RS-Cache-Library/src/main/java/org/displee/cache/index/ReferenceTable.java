@@ -125,7 +125,7 @@ public class ReferenceTable implements Container {
 				archiveNames.add(archives[i].getName());
 			}
 		}
-		if (origin.isRS3()) {
+		if (origin.isRS3() || origin.hasModernOsrsIndices()) {
 			for (int i = 0; i < archives.length; i++) {
 				archives[i].setCRC(inputStream.readInt());
 			}
@@ -223,7 +223,7 @@ public class ReferenceTable implements Container {
 				outputStream.writeInt(archives[i].getName());
 			}
 		}
-		if (origin.isRS3()) {
+		if (origin.isRS3() || origin.hasModernOsrsIndices()) {
 			for (int i = 0; i < archives.length; i++) {
 				outputStream.writeInt(archives[i].getCRC());
 			}

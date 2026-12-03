@@ -41,7 +41,7 @@ public class RenderableObject extends Renderable {
 			animation = AnimationDefinitionLoader.getAnimation(animationId);
 			currentFrameId = 0;
 			currentFrameDuration = Client.pulseTick;
-			if (randomFrame && animation.getLoopOffset() != -1) {
+			if (animation != null && randomFrame && animation.getLoopOffset() != -1) {
 				currentFrameId = (int) (Math.random() * animation.getFrameCount());
 				currentFrameDuration -= (int) (Math.random() * animation.duration(currentFrameId));
 			}

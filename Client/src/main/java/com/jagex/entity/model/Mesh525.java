@@ -5,6 +5,8 @@ import com.jagex.io.Buffer;
 public class Mesh525 extends Mesh {
 
 	public Mesh525(byte[] abyte0) {
+            boolean weighted = abyte0[abyte0.length - 1] == -3;
+
 	        Buffer first = new Buffer(abyte0);
 	        Buffer nc2 = new Buffer(abyte0);
 	        Buffer nc3 = new Buffer(abyte0);
@@ -12,7 +14,7 @@ public class Mesh525 extends Mesh {
 	        Buffer nc5 = new Buffer(abyte0);
 	        Buffer nc6 = new Buffer(abyte0);
 	        Buffer nc7 = new Buffer(abyte0);
-	        first.setPosition(abyte0.length - 23);
+	        first.setPosition(abyte0.length - (weighted ? 26 : 23));
 	        numVertices = first.readUShort();
 	        numFaces = first.readUShort();
 	        numTextures = first.readUByte();
@@ -23,12 +25,16 @@ public class Mesh525 extends Mesh {
 	        int faceSkinFlag = first.readUByte();
 	        int faceTexturesFlag = first.readUByte();
 	        int var17 = first.readUByte();
-	        int var18 = first.readUShort();
+	        if (weighted) {
+                first.skip(1); // Skeletal weights are outside the editor renderer.
+            }
+            int var18 = first.readUShort();
 	        int var19 = first.readUShort();
 	        int var20 = first.readUShort();
 	        int var21 = first.readUShort();
 	        int var22 = first.readUShort();
-	        int var2 = 0;
+	        int vertexGroupLength = weighted ? first.readUShort() : (var17 == 1 ? numVertices : 0);
+            int var2 = 0;
 	        int l4 = 0;
 	        int i5 = 0;
 	        byte[] J = null;
@@ -69,8 +75,7 @@ public class Mesh525 extends Mesh {
 	        if (faceSkinFlag == 1)
 	            k5 += numFaces;
 	        int i7 = k5;
-	        if (var17 == 1)
-	            k5 += numVertices;
+	        k5 += vertexGroupLength;
 	        int j7 = k5;
 	        if (faceAlphaFlag == 1)
 	            k5 += numFaces;
@@ -96,11 +101,11 @@ public class Mesh525 extends Mesh {
 	        int l9 = k5;
 	        k5 += l4 * 6;
 	        int i10 = k5;
-	        k5 += l4;
+	        k5 += weighted ? l4 * 2 : l4;
 	        int j10 = k5;
 	        k5 += l4;
 	        int k10 = k5;
-	        k5 += l4 + i5 * 2;
+	        k5 += (weighted ? l4 * 2 : l4) + i5 * 2;
 	        verticesX = new int[numVertices];
 	        verticesY = new int[numVertices];
 	        verticesZ = new int[numVertices];
@@ -118,6 +123,7 @@ public class Mesh525 extends Mesh {
 	        if (facePriorityFlag == 255)
 	            facePriorities = new int[numFaces];
 	        else {
+                facePriority = facePriorityFlag;
 	        }
 	        if (faceAlphaFlag == 1)
 	            faceAlphas = new int[numFaces];
@@ -136,16 +142,16 @@ public class Mesh525 extends Mesh {
 	            textureMappingM = new int[numTextures];
 	            textureMappingN = new int[numTextures];
 	            if (l4 > 0) {
-	                kb = new int[l4];
-	                N = new int[l4];
-	                y = new int[l4];
-	                gb = new byte[l4];
-	                lb = new byte[l4];
-	                F = new byte[l4];
+	                kb = new int[numTextures];
+	                N = new int[numTextures];
+	                y = new int[numTextures];
+	                gb = new byte[numTextures];
+	                lb = new byte[numTextures];
+	                F = new byte[numTextures];
 	            }
 	            if (i5 > 0) {
-	                cb = new byte[i5];
-	                J = new byte[i5];
+	                cb = new byte[numTextures];
+	                J = new byte[numTextures];
 	            }
 	        }
 	        first.setPosition(l5);
@@ -273,7 +279,7 @@ public class Mesh525 extends Mesh {
 	                kb[k14] = nc3.readUShort();
 	                N[k14] = nc3.readUShort();
 	                y[k14] = nc3.readUShort();
-	                gb[k14] = nc4.readByte();
+	                gb[k14] = weighted ? (byte) nc4.readUShort() : nc4.readByte();
 	                lb[k14] = nc5.readByte();
 	                F[k14] = nc6.readByte();
 	            }
@@ -284,7 +290,7 @@ public class Mesh525 extends Mesh {
 	                kb[k14] = nc3.readUShort();
 	                N[k14] = nc3.readUShort();
 	                y[k14] = nc3.readUShort();
-	                gb[k14] = nc4.readByte();
+	                gb[k14] = weighted ? (byte) nc4.readUShort() : nc4.readByte();
 	                lb[k14] = nc5.readByte();
 	                F[k14] = nc6.readByte();
 	                cb[k14] = nc6.readByte();
@@ -297,7 +303,7 @@ public class Mesh525 extends Mesh {
 	                kb[k14] = nc3.readUShort();
 	                N[k14] = nc3.readUShort();
 	                y[k14] = nc3.readUShort();
-	                gb[k14] = nc4.readByte();
+	                gb[k14] = weighted ? (byte) nc4.readUShort() : nc4.readByte();
 	                lb[k14] = nc5.readByte();
 	                F[k14] = nc6.readByte();
 	            }

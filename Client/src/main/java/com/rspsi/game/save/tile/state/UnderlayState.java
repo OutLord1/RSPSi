@@ -8,13 +8,13 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper=false)
 public class UnderlayState extends TileState {
 	
-	private byte id;
+	private int id;
 	
 	public UnderlayState(int x, int y, int z) {
 		super(x, y, z);
 	}
 	
-	public byte getId() {
+	public int getId() {
 		return id;
 	}
 

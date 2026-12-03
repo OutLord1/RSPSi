@@ -77,7 +77,10 @@ public class OSRSPlugin implements ClientPlugin {
 			floorLoader.initOverlays(configIndex.getArchive(4));
 			floorLoader.initUnderlays(configIndex.getArchive(1));
 			
-			objLoader.init(configIndex.getArchive(6));
+			boolean modern = client.getCache().getIndexedFileSystem().hasModernOsrsIndices();
+            objLoader.modern = modern;
+            animDefLoader.modern = modern;
+            objLoader.init(configIndex.getArchive(6));
 			animDefLoader.init(configIndex.getArchive(12));
 			graphicLoader.init(configIndex.getArchive(13));
 			varbitLoader.init(configIndex.getArchive(14));
@@ -89,7 +92,11 @@ public class OSRSPlugin implements ClientPlugin {
 			skeletonLoader.init(skeletonIndex);
 			
 			Index mapIndex = client.getCache().readFile(CacheFileType.MAP);
-			mapIndexLoader.init(mapIndex);
+			if (client.getCache().hasGroupedMaps()) {
+                mapIndexLoader.initGrouped(mapIndex);
+            } else {
+                mapIndexLoader.init(mapIndex);
+            }
 			
 			Index textureIndex = client.getCache().readFile(CacheFileType.TEXTURE);
 			Index spriteIndex = client.getCache().readFile(CacheFileType.SPRITE);

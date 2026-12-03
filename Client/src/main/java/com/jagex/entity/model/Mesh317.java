@@ -6,8 +6,9 @@ public class Mesh317 extends Mesh {
 
 	public Mesh317(byte[] data) {
 
-		Buffer buffer = new Buffer(data);
-		buffer.setPosition(data.length - 18);
+		boolean weighted = data[data.length - 2] == -1 && data[data.length - 1] == -2;
+        Buffer buffer = new Buffer(data);
+		buffer.setPosition(data.length - (weighted ? 23 : 18));
 		ModelHeader header = new ModelHeader();
 		header.setData(data);
 		header.setVertices(buffer.readUShort());
@@ -19,12 +20,16 @@ public class Mesh317 extends Mesh {
 		int useTransparency = buffer.readUByte();
 		int useFaceSkinning = buffer.readUByte();
 		int useVertexSkinning = buffer.readUByte();
-		int xDataOffset = buffer.readUShort();
+		if (weighted) {
+            buffer.skip(1); // Skeletal weights are outside the editor renderer.
+        }
+        int xDataOffset = buffer.readUShort();
 		int yDataOffset = buffer.readUShort();
 		int zDataOffset = buffer.readUShort();
 		int faceDataLength = buffer.readUShort();
 
-		int offset = 0;
+		int vertexGroupLength = weighted ? buffer.readUShort() : (useVertexSkinning == 1 ? header.getVertices() : 0);
+        int offset = 0;
 		header.setVertexDirectionOffset(offset);
 		offset += header.getVertices();
 
@@ -54,11 +59,10 @@ public class Mesh317 extends Mesh {
 		}
 
 		header.setVertexSkinOffset(offset);
-		if (useVertexSkinning == 1) {
-			offset += header.getVertices();
-		} else {
+		if (useVertexSkinning != 1) {
 			header.setVertexSkinOffset(-1);
 		}
+        offset += vertexGroupLength;
 
 		header.setFaceAlphaOffset(offset);
 		if (useTransparency == 1) {

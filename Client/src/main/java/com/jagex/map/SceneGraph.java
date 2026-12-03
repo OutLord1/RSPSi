@@ -1674,14 +1674,14 @@ public class SceneGraph {
 										this.getMapRegion().overlays[plane][absX][absY] = (byte) 0;
 									} else {
 										if (!KeyBindings.actionValid(KeyActions.OVERLAY_ONLY_PAINT)) {
-											this.getMapRegion().overlays[plane][absX][absY] = (byte) Options.overlayPaintId
+											this.getMapRegion().overlays[plane][absX][absY] = Options.overlayPaintId
 													.get();
 											this.getMapRegion().overlayShapes[plane][absX][absY] = (byte) (Options.overlayPaintShapeId
 													.get() - 1);
 											this.getMapRegion().overlayOrientations[plane][absX][absY] = (byte) Options.rotation.get();
 										} else {
 											if (this.getMapRegion().overlays[plane][absX][absY] > 0) {
-												this.getMapRegion().overlays[plane][absX][absY] = (byte) Options.overlayPaintId
+												this.getMapRegion().overlays[plane][absX][absY] = Options.overlayPaintId
 														.get();
 											}
 										}
@@ -1693,7 +1693,7 @@ public class SceneGraph {
 										tileState.preserve();
 										((TileChange<UnderlayState>) currentState.get()).preserveTileState(tileState);
 									}
-									this.getMapRegion().underlays[plane][absX][absY] = (byte) Options.underlayPaintId
+									this.getMapRegion().underlays[plane][absX][absY] = Options.underlayPaintId
 											.get();
 									this.tiles[plane][absX][absY].hasUpdated = true;
 								}
@@ -4706,7 +4706,7 @@ public class SceneGraph {
 		this.offsetY = chunk.offsetY;
 	}
 
-	public byte getSelectedUnderlay() {
+	public int getSelectedUnderlay() {
 		int plane = Options.currentHeight.get();
 		for (int x = 0; x < width; x++) {
 			for (int y = 0; y < length; y++) {
@@ -4722,7 +4722,7 @@ public class SceneGraph {
 		return -1;
 	}
 
-	public byte getSelectedOverlay() {
+	public int getSelectedOverlay() {
 		int plane = Options.currentHeight.get();
 		for (int x = 0; x < width; x++) {
 			for (int y = 0; y < length; y++) {
@@ -4879,7 +4879,7 @@ public class SceneGraph {
 				tileState.preserve();
 				((TileChange<UnderlayState>) currentState.get()).preserveTileState(tileState);
 			}
-			this.getMapRegion().underlays[plane][x][y] = (byte) Options.underlayPaintId.get();
+			this.getMapRegion().underlays[plane][x][y] = Options.underlayPaintId.get();
 			this.tiles[plane][x][y].hasUpdated = true;
 
 		});
@@ -4909,7 +4909,7 @@ public class SceneGraph {
 			if (Options.overlayPaintShapeId.get() == 0) {
 				this.getMapRegion().overlays[plane][x][y] = (byte) 0;
 			} else {
-				this.getMapRegion().overlays[plane][x][y] = (byte) Options.overlayPaintId
+				this.getMapRegion().overlays[plane][x][y] = Options.overlayPaintId
 						.get();
 				this.getMapRegion().overlayShapes[plane][x][y] = (byte) (Options.overlayPaintShapeId
 						.get() - 1);

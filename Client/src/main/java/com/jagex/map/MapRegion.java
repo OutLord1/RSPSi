@@ -268,7 +268,7 @@ public final class MapRegion {
 	private int length;
 	private int[] luminances;
 	public byte[][][] overlayOrientations;
-	public byte[][][] overlays;
+	public int[][][] overlays;
 	public byte[][][] manualTileHeight;
 	public byte[][][] overlayShapes;
 	private int[] saturations;
@@ -276,7 +276,7 @@ public final class MapRegion {
 	public byte[][][] tileFlags;
 	public int[][][] tileHeights;
 
-	public byte[][][] underlays;
+	public int[][][] underlays;
 
 	private int width;
 
@@ -289,8 +289,8 @@ public final class MapRegion {
 		this.length = length;
 		tileHeights = new int[4][width + 1][length + 1];
 		tileFlags = new byte[4][width][length];
-		underlays = new byte[4][width][length];
-		overlays = new byte[4][width][length];
+		underlays = new int[4][width][length];
+		overlays = new int[4][width][length];
 		manualTileHeight = new byte[4][width][length];
 		overlayShapes = new byte[4][width][length];
 		overlayOrientations = new byte[4][width][length];
@@ -471,11 +471,18 @@ public final class MapRegion {
 		}
 	}
 
-	public final void decodeMapData(Buffer buffer, int x, int y, int z, int regionX, int regionY, int orientation) {// XXX
-		if (x >= 0 && x < width && y >= 0 && y < length) {
+	private boolean usesWideTerrain() {
+        Client client = Client.getSingleton();
+        return client != null && client.getCache() != null
+                && client.getCache().getIndexedFileSystem().hasModernOsrsIndices();
+    }
+
+    public final void decodeMapData(Buffer buffer, int x, int y, int z, int regionX, int regionY, int orientation) {// XXX
+		boolean wide = usesWideTerrain();
+        if (x >= 0 && x < width && y >= 0 && y < length) {
 			tileFlags[z][x][y] = 0;
 			do {
-				int type = buffer.readUByte();
+				int type = wide ? buffer.readUShort() : buffer.readUByte();
 
 				if (type == 0) {
 					manualTileHeight[z][x][y] = 0;
@@ -500,26 +507,26 @@ public final class MapRegion {
 
 					return;
 				} else if (type <= 49) {
-					overlays[z][x][y] = buffer.readByte();
+					overlays[z][x][y] = wide ? buffer.readUShort() : buffer.readUByte();
 					overlayShapes[z][x][y] = (byte) ((type - 2) / 4);
 					overlayOrientations[z][x][y] = (byte) (type - 2 + orientation & 3);
 				} else if (type <= 81) {
 					tileFlags[z][x][y] = (byte) (type - 49);
 				} else {
-					underlays[z][x][y] = (byte) (type - 81);
+					underlays[z][x][y] = type - 81;
 				}
 			} while (true);
 		}
 
 		do {
-			int in = buffer.readUByte();
+			int in = wide ? buffer.readUShort() : buffer.readUByte();
 			if (in == 0) {
 				break;
 			} else if (in == 1) {
 				buffer.readUByte();
 				return;
 			} else if (in <= 49) {
-				buffer.readUByte();
+                buffer.skip(wide ? 2 : 1);
 			}
 		} while (true);
 	}
@@ -600,7 +607,7 @@ public final class MapRegion {
 				for (int y = 0; y < length; y++) {
 					int maxX = centreX + 5;
 					if (maxX >= 0 && maxX < width) {
-						int id = underlays[z][maxX][y] & 0xff;
+						int id = underlays[z][maxX][y];
 
 						if (id > 0) {
 							Floor floor = FloorDefinitionLoader.getUnderlay(id - 1);
@@ -616,7 +623,7 @@ public final class MapRegion {
 
 					int minX = centreX - 5;
 					if (minX >= 0 && minX < width) {
-						int id = underlays[z][minX][y] & 0xff;
+						int id = underlays[z][minX][y];
 
 						if (id > 0) {
 							Floor floor = FloorDefinitionLoader.getUnderlay(id - 1);
@@ -667,8 +674,8 @@ public final class MapRegion {
 								maximumPlane = z;
 							}
 
-							int underlay = underlays[z][centreX][centreY] & 0xff;
-							int overlayFloorId = overlays[z][centreX][centreY] & 0xff;
+							int underlay = underlays[z][centreX][centreY];
+							int overlayFloorId = overlays[z][centreX][centreY];
 
 							if (underlay > 0 || overlayFloorId > 0) {
 								int centreHeight = tileHeights[z][centreX][centreY];
@@ -1097,7 +1104,7 @@ public final class MapRegion {
 	}
 
 	public byte[] save_terrain_block(Chunk chunk) {
-		Buffer buffer = new Buffer(new byte[131072]);
+		Buffer buffer = new Buffer(new byte[4 * 64 * 64 * (usesWideTerrain() ? 11 : 6)]);
 		for (int tile_y = 0; tile_y < 4; tile_y++) {
 			for (int tile_x = chunk.offsetX; tile_x < chunk.offsetX + 64; tile_x++) {
 				for (int tile_z = chunk.offsetY; tile_z < chunk.offsetY + 64; tile_z++) {
@@ -1114,28 +1121,36 @@ public final class MapRegion {
 
 	private void save_terrain_tile(int y, int x, int z, Buffer buffer) {
 		if (overlays[y][x][z] != 0) {
-			buffer.writeByte(overlayShapes[y][x][z] * 4 + (overlayOrientations[y][x][z] & 3) + 2);
-			buffer.writeByte(overlays[y][x][z]);
+			writeTerrainValue(buffer, overlayShapes[y][x][z] * 4 + (overlayOrientations[y][x][z] & 3) + 2);
+			writeTerrainValue(buffer, overlays[y][x][z]);
 		}
 		if (tileFlags[y][x][z] != 0) {
-			buffer.writeByte(tileFlags[y][x][z] + 49);
+			writeTerrainValue(buffer, tileFlags[y][x][z] + 49);
 		}
 		if (underlays[y][x][z] != 0) {
-			buffer.writeByte(underlays[y][x][z] + 81);
+			writeTerrainValue(buffer, underlays[y][x][z] + 81);
 		}
 		if (manualTileHeight[y][x][z] == 1 || y == 0) {
-			buffer.writeByte(1);
+			writeTerrainValue(buffer, 1);
 			if (y == 0) {
 				buffer.writeByte(-tileHeights[y][x][z] / 8);
 			} else {
 				buffer.writeByte(-(tileHeights[y][x][z] - tileHeights[y - 1][x][z]) / 8);
 			}
 		} else {
-			buffer.writeByte(0);
+			writeTerrainValue(buffer, 0);
 		}
 	}
 
-	public final ObjectKey spawnObjectToWorld(SceneGraph scene, int id, int x, int y, int z, int type, int orientation,
+	private void writeTerrainValue(Buffer buffer, int value) {
+        if (usesWideTerrain()) {
+            buffer.writeShort(value);
+        } else {
+            buffer.writeByte(value);
+        }
+    }
+
+    public final ObjectKey spawnObjectToWorld(SceneGraph scene, int id, int x, int y, int z, int type, int orientation,
 			boolean temporary) {
 
 		maximumPlane = Math.min(z, maximumPlane);
@@ -1530,7 +1545,7 @@ public final class MapRegion {
 					for (int y = 0; y < length; y++) {
 						int maxX = centreX + 5;
 						if (maxX >= 0 && maxX < width) {
-							int id = underlays[z][maxX][y] & 0xff;
+							int id = underlays[z][maxX][y];
 
 							if (id > 0) {
 								Floor floor = FloorDefinitionLoader.getUnderlay(id - 1);
@@ -1546,7 +1561,7 @@ public final class MapRegion {
 
 						int minX = centreX - 5;
 						if (minX >= 0 && minX < width) {
-							int id = underlays[z][minX][y] & 0xff;
+							int id = underlays[z][minX][y];
 
 							if (id > 0) {
 								Floor floor = FloorDefinitionLoader.getUnderlay(id - 1);
@@ -1598,8 +1613,8 @@ public final class MapRegion {
 									maximumPlane = z;
 								}
 
-								int underlay = underlays[z][centreX][centreY] & 0xff;
-								int overlayFloorId = overlays[z][centreX][centreY] & 0xff;
+								int underlay = underlays[z][centreX][centreY];
+								int overlayFloorId = overlays[z][centreX][centreY];
 
 								/*
 								 * boolean hiddenHL = showHiddenTiles && z == Options.currentHeight.get(); if
@@ -1982,7 +1997,7 @@ public final class MapRegion {
 					for (int y = 0; y < length; y++) {
 						int maxX = centreX + 5;
 						if (maxX >= 0 && maxX < width) {
-							int id = underlays[z][maxX][y] & 0xff;
+							int id = underlays[z][maxX][y];
 
 							if (id > 0) {
 								Floor floor = FloorDefinitionLoader.getUnderlay(id - 1);
@@ -1996,7 +2011,7 @@ public final class MapRegion {
 
 						int minX = centreX - 5;
 						if (minX >= 0 && minX < width) {
-							int id = underlays[z][minX][y] & 0xff;
+							int id = underlays[z][minX][y];
 
 							if (id > 0) {
 								Floor floor = FloorDefinitionLoader.getUnderlay(id - 1);
@@ -2040,8 +2055,8 @@ public final class MapRegion {
 									maximumPlane = z;
 								}
 
-								int underlay = underlays[z][centreX][centreY] & 0xff;
-								int overlayFloorId = overlays[z][centreX][centreY] & 0xff;
+								int underlay = underlays[z][centreX][centreY];
+								int overlayFloorId = overlays[z][centreX][centreY];
 
 								if (underlay > 0 || overlayFloorId > 0) {
 									int centreHeight = tileHeights[z][centreX][centreY];

@@ -151,7 +151,9 @@ public class CacheLibrary {
 	 * @param listener The progress listener.
 	 * @throws IOException If it failed to read the cache files.
 	 */
-	private void load(ProgressListener listener) throws IOException {
+	private boolean modernOsrsIndices;
+
+    private void load(ProgressListener listener) throws IOException {
 		final File main = new File(path + "main_file_cache.dat2");
 		if (main.exists()) {
 			mainFile = FileChannel.open(main.toPath(), OPEN_OPTIONS);
@@ -173,6 +175,9 @@ public class CacheLibrary {
 		if (listener != null) {
 			listener.notify(0.0, "Reading indices...");
 		}
+		modernOsrsIndices = indices.length == 25
+                && !new File(path, "main_file_cache.idx16").exists()
+                && new File(path, "main_file_cache.idx24").isFile();
 		for(int i = 0; i < indices.length; i++) {
 			final File file = new File(path, "main_file_cache.idx" + i);
 			final double progress = (i / (indices.length - 1.0)) * 100;
@@ -423,11 +428,16 @@ public class CacheLibrary {
 	 * @return If the revision of index 2 is greater or equal to 300.
 	 */
 	public boolean isOSRS() {
-		return getIndex(2).getRevision() >= 300 && indices.length <= 23;
+		return !is317() && getIndex(2) != null && getIndex(2).getRevision() >= 300
+                && (indices.length <= 23 || hasModernOsrsIndices());
 	}
 
 
-	public boolean isRS2() {
+	public boolean hasModernOsrsIndices() {
+        return modernOsrsIndices;
+    }
+
+    public boolean isRS2() {
 		return !is317() && !isOSRS() && !isRS3();
 	}
 

@@ -20,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 public class ObjectDefinitionLoaderOSRS extends ObjectDefinitionLoader {
 
 	private int count;
+    public boolean modern;
 	private Map<Integer, ObjectDefinition> cache = Maps.newConcurrentMap();
 
 
@@ -27,7 +28,7 @@ public class ObjectDefinitionLoaderOSRS extends ObjectDefinitionLoader {
 	public void init(Archive archive) {
 		count = archive.getHighestId() + 1;
 		for (File file : archive.getFiles()) {
-			if (file != null && file.getData() != null) {
+			if (file != null && file.getData() != null && file.getData().length > 0) {
 				try {
 					Buffer buffer = new Buffer(file.getData());
 					ObjectDefinition def = decode(file.getId(), buffer);
@@ -58,41 +59,27 @@ public class ObjectDefinitionLoaderOSRS extends ObjectDefinitionLoader {
 				break;
 			}
 
-			if (opcode == 1) {
-				int count = buffer.readUByte();
-				if (count > 0) {
-					if (definition.getModelIds() == null) {
-						int[] modelTypes = new int[count];
-						int[] modelIds = new int[count];
-
-						for (int i = 0; i < count; i++) {
-							modelIds[i] = buffer.readUShort();
-							modelTypes[i] = buffer.readUByte();
-						}
-						definition.setModelIds(modelIds);
-						definition.setModelTypes(modelTypes);
-					} else {
-						buffer.setPosition(buffer.getPosition() + count * 3);
-					}
-				}
-			} else if (opcode == 2) {
-				definition.setName(buffer.readOSRSString());
-			} else if (opcode == 5) {
-				int count = buffer.readUByte();
-				if (count > 0) {
-					if (definition.getModelIds() == null) {
-						definition.setModelTypes(null);
-						int[] modelIds = new int[count];
-
-						for (int i = 0; i < count; i++) {
-							modelIds[i] = buffer.readUShort();
-						}
-						definition.setModelIds(modelIds);
-					} else {
-						buffer.setPosition(buffer.getPosition() + count * 2);
-					}
-				}
-			} else if (opcode == 14) {
+			if (opcode == 1 || opcode == 5 || (modern && (opcode == 6 || opcode == 7))) {
+                int size = buffer.readUByte();
+                boolean typed = opcode == 1 || opcode == 6;
+                boolean wide = opcode == 6 || opcode == 7;
+                int[] ids = new int[size];
+                int[] types = typed ? new int[size] : null;
+                for (int i = 0; i < size; i++) {
+                    ids[i] = wide ? buffer.readInt() : buffer.readUShort();
+                    if (typed) {
+                        types[i] = buffer.readUByte();
+                    }
+                }
+                if (size > 0 && definition.getModelIds() == null) {
+                    definition.setModelIds(ids);
+                    definition.setModelTypes(types);
+                }
+            } else if (opcode == 2) {
+                definition.setName(buffer.readOSRSString());
+            } else if (modern && opcode == 61) {
+                buffer.skip(2);
+            } else if (opcode == 14) {
 				definition.setWidth(buffer.readUByte());
 			} else if (opcode == 15) {
 				definition.setLength(buffer.readUByte());
@@ -181,7 +168,7 @@ public class ObjectDefinitionLoaderOSRS extends ObjectDefinitionLoader {
 				definition.setHollow(true);
 			} else if (opcode == 75) {
 				definition.setSupportItems(buffer.readUByte());
-			} else if (opcode == 77 || opcode == 92) {
+			} else if (opcode == 77 || opcode == 92 || (modern && (opcode == 97 || opcode == 98))) {
 				int varbit = buffer.readUShort();
 				if (varbit == 65535) {
 					varbit = -1;
@@ -193,17 +180,17 @@ public class ObjectDefinitionLoaderOSRS extends ObjectDefinitionLoader {
 				}
 
 				int var3 = -1;
-				if (opcode == 92) {
-					var3 = buffer.readUShort();
-					if (var3 == 65535)
+				if (opcode == 92 || opcode == 98) {
+					var3 = opcode == 98 ? (buffer.readUTriByte() << 8) >> 8 : buffer.readUShort();
+					if (opcode == 92 && var3 == 65535)
 						var3 = -1;
 				}
 
 				int count = buffer.readUByte();
 				int[] morphisms = new int[count + 2];
 				for (int i = 0; i <= count; i++) {
-					morphisms[i] = buffer.readUShort();
-					if (morphisms[i] == 65535) {
+					morphisms[i] = opcode >= 97 ? (buffer.readUTriByte() << 8) >> 8 : buffer.readUShort();
+					if (opcode < 97 && morphisms[i] == 65535) {
 						morphisms[i] = -1;
 					}
 				}
@@ -214,12 +201,25 @@ public class ObjectDefinitionLoaderOSRS extends ObjectDefinitionLoader {
 				definition.setVarp(varp);
 			} else if (opcode == 78) {//TODO Figure out what these do in OSRS
 				//First short = ambient sound
-				buffer.skip(3);
+				buffer.skip(modern ? 4 : 3);
 			} else if (opcode == 79) {
-				buffer.skip(5);
+				buffer.skip(modern ? 6 : 5);
 				int count = buffer.readUByte();
 				buffer.skip(2 * count);
-			} else if (opcode == 81) {
+			} else if (modern && (opcode == 89 || opcode == 90)) {
+                // Animation start behavior has no editor representation.
+            } else if (modern && (opcode == 91 || opcode == 95 || opcode == 96)) {
+                buffer.skip(1);
+            } else if (modern && opcode == 93) {
+                buffer.skip(6);
+            } else if (modern && opcode >= 100 && opcode <= 109) {
+                if (opcode <= 102) {
+                    buffer.skip(opcode == 100 ? 2 : opcode == 101 ? 13 : 15);
+                    buffer.readOSRSString();
+                } else {
+                    buffer.skip(4);
+                }
+            } else if (opcode == 81) {
 				buffer.skip(1);//Clip type?
 			} else if (opcode == 82) {
 				definition.setAreaId(buffer.readUShort());//AreaType

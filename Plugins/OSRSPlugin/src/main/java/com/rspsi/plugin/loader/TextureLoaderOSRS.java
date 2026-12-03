@@ -76,14 +76,22 @@ public class TextureLoaderOSRS extends TextureLoader {
 			if(file != null && file.getData() != null) {
 				log.info("Loading texture {}", file.getId());
 				Buffer buffer = new Buffer(file.getData());
-				buffer.skip(3);
-				int count = buffer.readUByte();
-				int[] texIds = new int[count];
-				for(int i = 0;i<count;i++) {
-					texIds[i] = buffer.readUShort();
-				}
-				Sprite sprite = Sprite.decode(ByteBuffer.wrap(spriteIndex.getArchive(texIds[0]).readFile(0)));
-				if(sprite.getWidth() != 128 || sprite.getHeight() != 128)
+				int spriteId;
+                if (file.getData().length == 7) {
+                    spriteId = buffer.readUShort();
+                } else {
+                    buffer.skip(3);
+                    if (buffer.readUByte() == 0) {
+                        continue;
+                    }
+                    spriteId = buffer.readUShort();
+                }
+                Archive spriteArchive = spriteIndex.getArchive(spriteId);
+                if (spriteArchive == null || spriteArchive.getFile(0) == null) {
+                    continue;
+                }
+                Sprite sprite = Sprite.decode(ByteBuffer.wrap(spriteArchive.readFile(0)));
+                if(sprite.getWidth() != 128 || sprite.getHeight() != 128)
 					sprite.resize(128, 128);
 				Texture texture = new SpriteTexture(sprite);
 				textures[file.getId()] = texture;

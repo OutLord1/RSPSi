@@ -15,13 +15,15 @@ public class AnimationDefinitionLoaderOSRS extends AnimationDefinitionLoader {
 
 
 	private int count;
+    public boolean modern;
 	private Animation[] animations;
 	
 	@Override
 	public void init(Archive archive) {
-		animations = new Animation[archive.getHighestId() + 1];
+		count = archive.getHighestId() + 1;
+        animations = new Animation[count];
 		for(File file : archive.getFiles()) {
-			if(file != null && file.getData() != null) {
+			if(file != null && file.getData() != null && file.getData().length > 0) {
 				animations[file.getId()] = decode(new Buffer(file.getData()));
 			}
 		}
@@ -111,7 +113,19 @@ public class AnimationDefinitionLoaderOSRS extends AnimationDefinitionLoader {
 				for (int i = 0; i < len; i++) {
 					buffer.readUShort();
 				}
-			} else if (opcode == 13) {
+			} else if (modern && (opcode == 13 || opcode == 15)) {
+                buffer.skip(4);
+            } else if (modern && opcode == 14) {
+                buffer.skip(buffer.readUShort() * 8);
+            } else if (modern && opcode == 16) {
+                buffer.skip(1);
+            } else if (modern && opcode == 17) {
+                buffer.skip(buffer.readUByte());
+            } else if (modern && opcode == 18) {
+                buffer.readOSRSString();
+            } else if (modern && opcode == 19) {
+                // No payload.
+            } else if (opcode == 13) {
 				int len = buffer.readUByte();
 
 				for (int i = 0; i < len; i++) {
@@ -153,9 +167,7 @@ public class AnimationDefinitionLoaderOSRS extends AnimationDefinitionLoader {
 
 	@Override
 	public Animation forId(int id) {
-		if(id < 0 || id > animations.length)
-			id = 0;
-		return animations[id];
+		return id < 0 || id >= animations.length ? null : animations[id];
 	}
 
 

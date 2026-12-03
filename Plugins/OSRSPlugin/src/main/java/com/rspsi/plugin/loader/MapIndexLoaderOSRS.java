@@ -123,7 +123,19 @@ public class MapIndexLoaderOSRS extends MapIndexLoader {
 		
 	}
 
-	public void init(Index mapIndex) {
+	public void initGrouped(Index mapIndex) {
+        mapHashes = mapIndex.getArchiveIds().clone();
+        landscapes = new int[mapHashes.length];
+        objects = new int[mapHashes.length];
+        for (int i = 0; i < mapHashes.length; i++) {
+            int region = mapHashes[i];
+            Archive group = mapIndex.getArchive(region, true);
+            landscapes[i] = group.getFile(0) == null ? -1 : region * 2;
+            objects[i] = group.getFile(1) == null ? -1 : region * 2 + 1;
+        }
+    }
+
+    public void init(Index mapIndex) {
 		// TODO Auto-generated method stub
 		List<RegionData> regionData = Lists.newArrayList();
 		for (int i = 0; i < 32768; i++) {	

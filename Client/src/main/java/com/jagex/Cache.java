@@ -137,7 +137,11 @@ public class Cache {
 		return null;
 	}
 	
-	public final byte[] readMap(int fileId, int regionId) {
+	public boolean hasGroupedMaps() {
+        return indexedFileSystem.hasModernOsrsIndices() && mapArchive != null && !mapArchive.isNamed();
+    }
+
+    public final byte[] readMap(int fileId, int regionId) {
 		if(mapRetrieverOverride != null){
 			Optional<byte[]> data = mapRetrieverOverride.apply(fileId, regionId);
 			if(data.isPresent())
@@ -145,7 +149,12 @@ public class Cache {
 		}
 		if(indexedFileSystem.is317())
 			return mapArchive.getArchive(fileId).readFile(0);
-		return mapArchive.getArchive(fileId, XTEAManager.lookupMap(regionId)).readFile(0);
+		if (hasGroupedMaps()) {
+            Archive group = mapArchive.getArchive(regionId);
+            File file = group == null ? null : group.getFile(fileId & 1);
+            return file == null ? null : file.getData();
+        }
+        return mapArchive.getArchive(fileId, XTEAManager.lookupMap(regionId)).readFile(0);
 	}
 	
 	public final byte[] readFile(CacheFileType type, int file){

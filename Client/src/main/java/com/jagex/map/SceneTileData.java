@@ -10,7 +10,7 @@ import com.rspsi.misc.Location;
 
 public class SceneTileData {
 
-	private byte overlayId = -1, underlayId = -1;
+	private int overlayId = -1, underlayId = -1;
 	private byte overlayOrientation = -1, overlayType = -1;
 
 	private int tileHeight = -1;
@@ -152,7 +152,7 @@ public class SceneTileData {
 		return groundDecoId;
 	}
 
-	public byte getOverlayId() {
+	public int getOverlayId() {
 		return overlayId;
 	}
 
@@ -172,7 +172,7 @@ public class SceneTileData {
 		return tileHeight;
 	}
 
-	public byte getUnderlayId() {
+	public int getUnderlayId() {
 		return underlayId;
 	}
 
@@ -220,8 +220,8 @@ public class SceneTileData {
 		this.groundDecoId = groundDecoId;
 	}
 
-	public void setOverlayId(byte overlayId) {
-		this.overlayId = overlayId;
+	public void setOverlayId(int overlayId) {
+		this.overlayId = overlayId < -1 ? overlayId & 0xff : overlayId;
 	}
 
 	public void setOverlayOrientation(byte overlayOrientation) {
@@ -240,8 +240,8 @@ public class SceneTileData {
 		this.tileHeight = tileHeight;
 	}
 
-	public void setUnderlayId(byte underlayId) {
-		this.underlayId = underlayId;
+	public void setUnderlayId(int underlayId) {
+		this.underlayId = underlayId < -1 ? underlayId & 0xff : underlayId;
 	}
 
 	public void setWallConfig(int wallConfig) {

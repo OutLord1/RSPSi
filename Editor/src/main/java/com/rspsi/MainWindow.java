@@ -485,7 +485,7 @@ public class MainWindow extends Application {
 		
 			
 			if(clientInstance.getCache() != null) {
-				if(!clientInstance.getCache().getIndexedFileSystem().is317()) {
+				if(!clientInstance.getCache().getIndexedFileSystem().is317() && !clientInstance.getCache().hasGroupedMaps()) {
 					String xteaLocation = Settings.getSetting("xteaLoc", "");
 					Consumer<Boolean> pickXTEA = (showError) -> {
 						String currentXTEALoc = Settings.getSetting("xteaLoc", "");
