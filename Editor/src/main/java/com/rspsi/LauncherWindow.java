@@ -6,6 +6,9 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
+import com.jagex.Client;
+import javafx.application.Platform;
+
 import com.rspsi.util.FXUtils;
 import javafx.collections.ObservableList;
 import javafx.geometry.Rectangle2D;
@@ -155,8 +158,31 @@ public class LauncherWindow extends Application {
 		WindowControls controls = WindowControls.addWindowControlsFixed(primaryStage, controller.getTopBar(), controller.getControlBox());
 		primaryStage.sizeToScene();
 
+		String requestedRegion = getParameters() == null ? null : getParameters().getNamed().get("region");
+		if (requestedRegion != null) {
+			openRegionOnLaunch(requestedRegion);
+		}
 	}
 	
+	private void openRegionOnLaunch(String requestedRegion) {
+		final int region;
+		try {
+			region = Integer.parseInt(requestedRegion);
+			if (region < 0 || region > 65535) {
+				throw new NumberFormatException("Region is outside the valid range.");
+			}
+		} catch (NumberFormatException e) {
+			log.warn("Invalid startup map region {}", requestedRegion);
+			return;
+		}
+		ChangeListenerUtil.addListener(true, () -> Client.runLater.add(() -> {
+			Client client = Client.getSingleton();
+			client.loadCoordinates((region >> 8) * 64, (region & 255) * 64, 1, 1);
+			MainWindow.getSingleton().getFullMapView().resizeMap();
+		}), Client.gameLoaded);
+		Platform.runLater(() -> controller.getLaunchButton().fire());
+	}
+
 	private void putOldPath(String path) {
 		if(!oldCachePaths.contains(path)) {
 			oldCachePaths.add(0, path);
